@@ -1,0 +1,7 @@
+PySide6==6.12.0
+yt-dlp==2023.12.30
+PyInstaller==6.22.3
+av==18.1.0
+faster-whisper==1.2.1
+google-genai==2.33.0
+pywin32
