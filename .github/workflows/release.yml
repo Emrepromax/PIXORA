@@ -1,0 +1,72 @@
+name: Build and publish PIXORA release
+
+on:
+  push:
+    tags:
+      - 'v*.*.*'
+
+permissions:
+  contents: write
+
+jobs:
+  windows-release:
+    runs-on: windows-latest
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Set release version
+        shell: pwsh
+        run: |
+          $version = $env:GITHUB_REF_NAME.TrimStart('v')
+          if ($version -notmatch '^\d+\.\d+\.\d+$') { throw "Invalid release tag: $env:GITHUB_REF_NAME" }
+          $env:PIXORA_RELEASE_VERSION = $version
+          @'
+          import os, re
+          from pathlib import Path
+          version = os.environ['PIXORA_RELEASE_VERSION']
+          for name, pattern, replacement in [
+              ('main.py', r'APP_VERSION = "[^"]+"', f'APP_VERSION = "{version}"'),
+              ('installer.iss', r'#define AppVersion "[^"]+"', f'#define AppVersion "{version}"'),
+          ]:
+              path = Path(name)
+              text = path.read_text(encoding='utf-8')
+              updated, count = re.subn(pattern, replacement, text, count=1)
+              if count != 1: raise SystemExit(f'Could not set version in {name}')
+              path.write_text(updated, encoding='utf-8')
+          '@ | python -
+
+      - name: Install build dependencies
+        shell: pwsh
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -r requirements.txt
+          choco install innosetup --yes --no-progress
+
+      - name: Restore bundled Whisper model
+        shell: pwsh
+        run: |
+          $archive = Join-Path $env:RUNNER_TEMP 'PIXORA-source-0.3.0.zip'
+          Invoke-WebRequest -Uri 'https://github.com/Emrepromax/PIXORA/releases/download/v0.3.0/PIXORA-source-0.3.0.zip' -OutFile $archive
+          Expand-Archive -Path $archive -DestinationPath (Join-Path $env:RUNNER_TEMP 'pixora-source') -Force
+          New-Item -ItemType Directory -Force -Path 'assets/whisper-base' | Out-Null
+          Copy-Item (Join-Path $env:RUNNER_TEMP 'pixora-source/whisper-base/*') 'assets/whisper-base/' -Recurse -Force
+          New-Item -ItemType Directory -Force -Path 'assets' | Out-Null
+          Copy-Item (Join-Path $env:RUNNER_TEMP 'pixora-source/assets/pixora.*') 'assets/' -Force
+
+      - name: Build Windows installer
+        shell: pwsh
+        run: .\build.ps1
+
+      - name: Publish GitHub Release
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          $version = $env:GITHUB_REF_NAME.TrimStart('v')
+          gh release create $env:GITHUB_REF_NAME "dist/PIXORA-Setup-$version.exe" --title "PIXORA $version" --generate-notes
