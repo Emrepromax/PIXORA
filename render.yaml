@@ -1,0 +1,14 @@
+services:
+  - type: web
+    name: pixora-media-api
+    runtime: docker
+    plan: free
+    dockerfilePath: ./render-backend/Dockerfile
+    dockerContext: ./render-backend
+    healthCheckPath: /healthz
+    envVars:
+      - key: PIXORA_SITE_ORIGIN
+        value: https://pixora-medya-indirici.sproutinglodge32.chatgpt.site
+      - key: PIXORA_ACCESS_STATUS_URL
+        value: https://pixora-medya-indirici.sproutinglodge32.chatgpt.site/api/access-status
+
