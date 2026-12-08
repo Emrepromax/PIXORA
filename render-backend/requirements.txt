@@ -1,4 +1,4 @@
 fastapi==0.115.12
 uvicorn[standard]==0.34.0
-yt-dlp==2026.12.06
+yt-dlp[default]==2026.12.06
 httpx==0.28.1
