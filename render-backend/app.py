@@ -65,8 +65,11 @@ def opts_for(url: str, request: MediaRequest, outdir: str, download: bool):
     if request.media_type == "audio" or request.format == "mp3":
         fmt = "bestaudio/best"
     else:
-        cap = {"best": "best", "1080p": "1080", "720p": "720", "480p": "480", "360p": "360"}[request.quality]
-        fmt = f"bestvideo[height<={cap}]+bestaudio/best[height<={cap}]/best"
+        if request.quality == "best":
+            fmt = "bestvideo+bestaudio/best"
+        else:
+            cap = {"1080p": "1080", "720p": "720", "480p": "480", "360p": "360"}[request.quality]
+            fmt = f"bestvideo[height<={cap}]+bestaudio/best[height<={cap}]/best"
     options = {
         "quiet": True, "no_warnings": True, "noplaylist": True,
         "format": fmt, "outtmpl": str(Path(outdir) / "pixora.%(ext)s"),
