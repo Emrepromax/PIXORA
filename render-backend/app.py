@@ -3,6 +3,8 @@ import os
 import re
 import tempfile
 import time
+import shutil
+import importlib.metadata
 from pathlib import Path
 from urllib.parse import urlparse
 
@@ -96,7 +98,7 @@ def extract(url: str, request: MediaRequest, outdir: str | None = None):
 
 @app.get("/healthz")
 def health():
-    return {"ok": True}
+    return {"ok": True, "yt_dlp": importlib.metadata.version("yt-dlp"), "deno": shutil.which("deno") is not None, "ffmpeg": shutil.which("ffmpeg") is not None}
 
 @app.post("/api/analyze")
 async def analyze(body: MediaRequest, authorization: str | None = Header(default=None)):
@@ -105,6 +107,8 @@ async def analyze(body: MediaRequest, authorization: str | None = Header(default
     async with slots:
         try:
             info, _ = await asyncio.wait_for(asyncio.to_thread(extract, url, body), timeout=45)
+            if info.get("duration") and info["duration"] > MAX_DURATION:
+                raise HTTPException(413, "Video 3 saat sınırını aşıyor.")
         except asyncio.TimeoutError:
             raise HTTPException(504, "Analiz zaman a��m�na u�rad�; yeniden dene.")
         except Exception as exc:
@@ -119,6 +123,8 @@ async def download(body: MediaRequest, request: Request, authorization: str | No
         folder = tempfile.mkdtemp(prefix="pixora-")
         try:
             info, files = await asyncio.wait_for(asyncio.to_thread(extract, url, body, folder), timeout=240)
+            if info.get("duration") and info["duration"] > MAX_DURATION:
+                raise HTTPException(413, "Video 3 saat sınırını aşıyor.")
             file = next((p for p in files if p.is_file()), None)
             if not file:
                 raise HTTPException(422, "�ndirilecek dosya olu�turulamad�.")
